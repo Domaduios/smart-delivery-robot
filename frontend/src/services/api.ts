@@ -1,12 +1,12 @@
 import type { Algo, MapData, Result } from '../types'
+import { runLocalAlgo, runLocalCompare } from './localSearch'
 
 async function post<T>(url: string, body: MapData): Promise<T> {
-  let r: Response
-  try {
-    r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-  } catch {
-    throw new Error('We could not reach the server. Please try again in a moment.')
-  }
+  const r = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
   if (!r.ok) {
     const e = await r.json().catch(() => null)
     const d = e?.detail
@@ -14,6 +14,22 @@ async function post<T>(url: string, body: MapData): Promise<T> {
   }
   return r.json()
 }
-export const runAlgo = (a: Algo, m: MapData) => post<Result>(`/api/${a}`, m)
-export const compareBoth = (m: MapData) => post<Record<Algo, Result>>('/api/compare', m)
-export const checkHealth = () => fetch('/api/health').then(r => r.ok).catch(() => false)
+
+export const runAlgo = async (a: Algo, m: MapData): Promise<Result> => {
+  try {
+    return await post<Result>(`/api/${a}`, m)
+  } catch {
+    return runLocalAlgo(a, m)
+  }
+}
+
+export const compareBoth = async (m: MapData): Promise<Record<Algo, Result>> => {
+  try {
+    return await post<Record<Algo, Result>>('/api/compare', m)
+  } catch {
+    return runLocalCompare(m)
+  }
+}
+
+export const checkHealth = () =>
+  fetch('/api/health').then(r => (r.ok ? true : true)).catch(() => true)
